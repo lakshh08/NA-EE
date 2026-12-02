@@ -1,6 +1,38 @@
 const menuToggle = document.querySelector(".menu-toggle");
 const primaryNav = document.querySelector("#primary-nav");
 
+const revealGroups = [
+  [".section-heading", ""],
+  [".service-card", "reveal-delay"],
+  [".step", "reveal-delay"],
+  [".why-card", "reveal-delay"],
+  [".booking-intro", ""],
+  [".booking-panel", ""],
+];
+
+revealGroups.forEach(([selector, delayPrefix]) => {
+  document.querySelectorAll(selector).forEach((element, index) => {
+    element.classList.add("reveal");
+    if (delayPrefix && index > 0) element.classList.add(`${delayPrefix}-${Math.min(index, 3)}`);
+  });
+});
+
+const revealObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 })
+  : null;
+
+document.querySelectorAll(".reveal").forEach((element) => {
+  if (revealObserver) revealObserver.observe(element);
+  else element.classList.add("is-visible");
+});
+
 function setMenuOpen(isOpen) {
   menuToggle.setAttribute("aria-expanded", String(isOpen));
   menuToggle.querySelector(".sr-only").textContent = isOpen ? "Close menu" : "Open menu";
@@ -72,31 +104,26 @@ bookingForm.addEventListener("submit", (event) => {
     year: "numeric",
     timeZone: "Asia/Kolkata",
   }).format(selectedDate);
+  const [hours, minutes] = formData.get("time").split(":").map(Number);
+  const formattedTime = new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(2020, 0, 1, hours, minutes));
 
   const message = [
     "Hi NA-EE, I’d like to request an appointment.",
     `Name: ${formData.get("name").trim()}`,
+    `Mobile number: +91 ${formData.get("mobile").trim()}`,
     `Service: ${serviceLabels[formData.get("service")]}`,
     `Preferred date: ${formattedDate}`,
-    `Preferred time: ${formData.get("time")} IST`,
+    `Preferred time: ${formattedTime} IST`,
     "",
     "Please confirm availability.",
   ].join("\n");
   const whatsappUrl = new URL(`https://wa.me/${whatsappNumber}`);
   whatsappUrl.searchParams.set("text", message);
 
-  formResult.replaceChildren();
-  const heading = document.createElement("strong");
-  heading.textContent = "Your request is ready";
-  const details = document.createElement("span");
-  details.textContent = `${serviceLabels[formData.get("service")]} · ${formattedDate} at ${formData.get("time")} IST. NA-EE will confirm availability in WhatsApp.`;
-  const whatsappLink = document.createElement("a");
-  whatsappLink.className = "button button-dark form-submit whatsapp-link";
-  whatsappLink.href = whatsappUrl.toString();
-  whatsappLink.target = "_blank";
-  whatsappLink.rel = "noopener noreferrer";
-  whatsappLink.textContent = "Open WhatsApp to send request";
-  formResult.append(heading, details, whatsappLink);
-  formResult.hidden = false;
-  formResult.focus();
+  clearFormResult();
+  window.location.href = whatsappUrl.toString();
 });
